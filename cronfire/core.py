@@ -445,6 +445,9 @@ def _resolve_wall(wall, tz, gap_policy, overlap_policy):
     return [FireResult(
         instant, wall, "gap-shifted",
         f"nonexistent local time (clocks jumped forward); shifted "
+        f"forward to {shifted_wall:%Y-%m-%d %H:%M} local"
+        if shifted_wall.date() != wall.date() else
+        f"nonexistent local time (clocks jumped forward); shifted "
         f"forward to {shifted_wall:%H:%M} local",
     )]
 
@@ -455,6 +458,14 @@ def _resolve_wall(wall, tz, gap_policy, overlap_policy):
 
 def _coerce_tz(tz) -> tzinfo:
     if isinstance(tz, tzinfo):
+        try:
+            probe = datetime(2026, 1, 1, tzinfo=tz)
+            if probe.utcoffset() is None:
+                raise CronError("tz tzinfo returns no UTC offset")
+        except CronError:
+            raise
+        except Exception as exc:
+            raise CronError(f"tz tzinfo is not usable: {exc}") from None
         return tz
     if isinstance(tz, str):
         if not tz or len(tz) > 128 or not tz.isascii() or "\x00" in tz:
@@ -491,6 +502,30 @@ def _validate_args(after, count, gap_policy, overlap_policy):
         )
 
 
+def _validate_expression(expr):
+    """Reject hand-built CronExpression objects with out-of-range values,
+    so they fail with CronError like parsed input, not a stray ValueError
+    from datetime construction deep in the search."""
+    fields = (
+        ("minute", expr.minutes, 0, 59),
+        ("hour", expr.hours, 0, 23),
+        ("day-of-month", expr.days_of_month, 1, 31),
+        ("month", expr.months, 1, 12),
+        ("day-of-week", expr.days_of_week, 0, 6),
+    )
+    for name, values, lo, hi in fields:
+        try:
+            bad = [v for v in values
+                   if isinstance(v, bool) or not isinstance(v, int)
+                   or not lo <= v <= hi]
+        except TypeError:
+            raise CronError(f"{name} values must be a set of integers") from None
+        if bad:
+            raise CronError(
+                f"{name} values out of range {lo}-{hi}: {sorted(bad, key=repr)!r}"
+            )
+
+
 def _add_years(day: date, years: int) -> date:
     try:
         return day.replace(year=day.year + years)
@@ -521,6 +556,7 @@ def _next_fire_detailed_impl(expression, after, tz="UTC", count=1,
     _validate_args(after, count, gap_policy, overlap_policy)
     zone = _coerce_tz(tz)
     expr = expression if isinstance(expression, CronExpression) else parse(expression)
+    _validate_expression(expr)
 
     if after.tzinfo is None:
         # A naive `after` is a wall time in tz. If it is ambiguous, take

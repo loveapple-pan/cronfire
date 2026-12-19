@@ -91,7 +91,7 @@ One command, from the repository root:
 $ python3 -m unittest discover -s tests -v
 ```
 
-81 tests, about 1.5 seconds on the development machine. The suite is the
+88 tests, about 1.6 seconds on the development machine. The suite is the
 specification; see "Edge cases" below for what it pins down. It includes an
 independent oracle cross-check (a brute-force minute-by-minute scan in UTC,
 converted to local wall time, compared against the production algorithm
@@ -250,6 +250,10 @@ tests/
   test_oracle.py    brute-force UTC oracle + randomized properties
   test_hostile.py   oversized/malformed/wrong-type input
   test_cli.py       exact CLI stdout and exit codes
+  test_json_cli.py  --json output shape
+  test_polish.py    hand-built expressions, broken tzinfo, gap notes
+examples/
+  demo.py           runnable tour of both DST cases
 ```
 
 ## AI-use disclosure
