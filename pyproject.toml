@@ -1,0 +1,10 @@
+[build-system]
+requires=["setuptools>=61"]
+build-backend="setuptools.build_meta"
+[project]
+name="cronfire"
+version="1.0.0"
+description="DST-aware cron next-fire calculator with explicit gap/overlap policies"
+requires-python=">=3.9"
+[project.scripts]
+cronfire="cronfire.__main__:main"
